@@ -99,7 +99,7 @@
     hash_scheme: bcrypt
     state: present
     create: true
-    mode: "0755"
+    mode: "0600"
     owner: 10000
     group: 10000
   no_log: true

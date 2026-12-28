@@ -15,6 +15,7 @@
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_user.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -37,6 +38,7 @@
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_project.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -59,6 +61,7 @@
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_member.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -129,10 +132,12 @@
     return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_users is defined
   with_items: "{{ harbor_remove_users }}"
 
@@ -149,10 +154,12 @@
     return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_projects is defined
   with_items: "{{ harbor_remove_projects }}"
 
@@ -169,17 +176,11 @@
     return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_members is defined
   with_items: "{{ harbor_remove_members }}"
-
-- name: Creating users in registry
-  ansible.builtin.template:
-    src: "confs/registry-passwd.j2"
-    dest: "{{ harbor_config_dir }}/config/registry/passwd"
-    mode: "0755"
-    owner: 10000
-    group: 10000

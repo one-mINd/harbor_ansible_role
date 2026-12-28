@@ -3,12 +3,9 @@ harbor_config_dir: /var/lib/harbor
 harbor_version: "v2.10.3"
 harbor_hostname: harbor.example.com            # you must change this variable before start playbook!!!!
 harbor_external_url: "http://{{ harbor_hostname }}" # you must change this variable before start playbook!!!!
-harbor_htpasswd_salt: "22-char-salt-here!!!!!"
 harbor_registry_internal_username: harbor_registry_user
 harbor_registry_internal_password: SomeInternalePa$$word
 harbor_admin_password: pass12345
-# Generate htpasswd here and all other places with the following command:
-# htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
 harbor_db_password: pass12345
 harbor_core_secret: pass12345
 harbor_jobservice_secret: pass12345
@@ -45,13 +42,11 @@ harbor_trivy: true
 #   - username: "user_one"
 #     email: "email@mail.com"
 #     password: "HarborUser12345"
-#     htpasswd: NONE # generate with - htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
 #     realname: "user one"
 #     comment: "void"
 #   - username: "second_one"
 #     email: "email_two@mail.com"
 #     password: "HarborUser12345"
-#     htpasswd: NONE # generate with - htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
 #     realname: "user two"
 #     comment: "void"
 

@@ -17,7 +17,7 @@ Role Variables
 --------------
 **harbor_hostname** - This var must be overwritten, because by default it localhost, but Harbor can't work on that hostname.
 
-**harbor_registry_internal_username** - Username used by Harbor internal components (Core and Jobservice) to authenticate with the Registry service.
+**harbor_registry_internal_username**, **harbor_registry_internal_password** - Username used by Harbor internal components (Core and Jobservice) to authenticate with the Registry service. The password must be overwritten.
 
 **harbor_admin_password**, **harbor_db_password**, **harbor_core_secret**, **harbor_jobservice_secret**, **harbor_csrf_key** must be overwritten to :)
 
@@ -29,7 +29,6 @@ Role Variables
  - username
  - email
  - password
- - htpasswd
  - realname
  - comment
 
@@ -113,15 +112,6 @@ Example Playbook
     harbor_remove_projects:
       - project_id: 1
       - project_id: 2
-```
-
-Controller dependencies
------------------------
-
-The Ansible controller must have `passlib` and a compatible `bcrypt` version installed:
-
-```bash
-pip install "passlib" "bcrypt<4.2"
 ```
 
 More info

@@ -33,8 +33,6 @@ services:
       - CHOWN
       - SETGID
       - SETUID
-    ports:
-      - 5000:5000
     volumes:
       - {{ harbor_data_volume }}/registry:/storage:z
       - {{ harbor_config_dir }}/config/registry/:/etc/registry/:z

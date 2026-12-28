@@ -1,4 +1,0 @@
-{{ harbor_registry_internal_username }}:{{ harbor_registry_internal_password | ansible.builtin.password_hash('bcrypt', salt=harbor_htpasswd_salt, ident='2y', rounds=5) }}
-{% for user in harbor_users %}
-{{ user.username }}:{{ user.password | ansible.builtin.password_hash('bcrypt', salt=harbor_htpasswd_salt, ident='2y', rounds=5) }}
-{% endfor %}
