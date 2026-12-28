@@ -15,6 +15,7 @@
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_registry.j2') }}"
   register: create_registry_result
+  changed_when: create_registry_result.status == 201
   retries: 5
   delay: 10
   until: (create_registry_result.status == 201) or (create_registry_result.status == 409)
