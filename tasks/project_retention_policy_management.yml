@@ -16,7 +16,7 @@
 - name: Get projects list
   no_log: true
   ansible.builtin.uri:
-    url: "{{ harbor_external_url }}/api/v2.0/projects"
+    url: "{{ harbor_external_url }}/api/v2.0/projects?page=1&page_size=100"
     validate_certs: false
     method: GET
     user: "admin"
