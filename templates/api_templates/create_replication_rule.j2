@@ -13,7 +13,7 @@
   },
   "enabled": true,
   "deletion": false,
-  "override": {{ item.destination_override is defined | default(false) }},
+  "override": {{ item.destination_override is defined | default(false) | to_json }},
   "filters": [
     {
       "type": "name",
