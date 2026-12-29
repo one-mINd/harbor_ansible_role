@@ -3,22 +3,27 @@ harbor_config_dir: /var/lib/harbor
 harbor_version: "v2.10.3"
 harbor_hostname: harbor.example.com            # you must change this variable before start playbook!!!!
 harbor_external_url: "http://{{ harbor_hostname }}" # you must change this variable before start playbook!!!!
-harbor_registry_user: admin
+harbor_registry_internal_username: harbor_registry_user
+harbor_registry_internal_password: SomeInternalePa$$word
 harbor_admin_password: pass12345
-# Generate htpasswd here and all other places with the following command:
-# htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
-harbor_admin_htpasswd: pass
 harbor_db_password: pass12345
 harbor_core_secret: pass12345
 harbor_jobservice_secret: pass12345
 harbor_csrf_key: pass12345      # minimum 32 characters
+# 16-character AES key used by Harbor Core to encrypt and decrypt
+# sensitive configuration values stored in PostgreSQL.
+# Must remain unchanged when adopting an existing Harbor installation.
+harbor_core_encryption_key: "ChangeMe12345678"
 harbor_data_volume: /data/harbor
 harbor_logs_volume: /var/log/harbor
 
-logging_address: "tcp://localhost:1514"
+# Prefix for Harbor scanner robot account names.
+harbor_robot_scanner_name_prefix: "scanner"
 
-harbor_force_install: false
-harbor_trivy: True
+harbor_docker_log_driver: syslog
+harbor_logging_address: "tcp://localhost:1514"
+harbor_web_ui_labels: []
+harbor_trivy: true
 
 # harbor_projects: []
 #   - project_name: "firstproject"
@@ -37,13 +42,11 @@ harbor_trivy: True
 #   - username: "user_one"
 #     email: "email@mail.com"
 #     password: "HarborUser12345"
-#     htpasswd: NONE # generate with - htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
 #     realname: "user one"
 #     comment: "void"
 #   - username: "second_one"
 #     email: "email_two@mail.com"
 #     password: "HarborUser12345"
-#     htpasswd: NONE # generate with - htpasswd -bnBC 5 "" YOUR_REAL_PASSWORD | tr -d ':'
 #     realname: "user two"
 #     comment: "void"
 
@@ -77,7 +80,7 @@ harbor_trivy: True
 
 
 # projects must exists to create rules
-#harbor_projects_clean_rules:
+# harbor_projects_clean_rules:
 #  - name: firstproject
 #    # cron exec rules
 #    scheduled: "0 0 23 * * *"

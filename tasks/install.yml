@@ -1,46 +1,35 @@
 ---
-- name: Install required packages
-  ansible.builtin.apt:
-    name: apache2-utils
-    state: present
-    update_cache: yes
-
 - name: Ensure dirs
-  become: yes
+  become: true
   become_user: root
-  file:
+  ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: 0766
+    mode: "0766"
     owner: 10000
     group: 10000
   with_items:
     - "{{ harbor_config_dir }}"
-    - "{{ harbor_config_dir }}/source"
     - "{{ harbor_config_dir }}/core"
-    - "{{ harbor_config_dir }}/registry"
     - "{{ harbor_config_dir }}/config"
     - "{{ harbor_config_dir }}/config/shared"
     - "{{ harbor_config_dir }}/config/shared/trust-certificates"
     - "{{ harbor_config_dir }}/config/certificates/"
     - "{{ harbor_config_dir }}/config/registry"
-    - "{{ harbor_config_dir }}/config/nginx"
     - "{{ harbor_data_volume }}/trivy-adapter/trivy"
     - "{{ harbor_data_volume }}/trivy-adapter/reports"
     - "{{ harbor_data_volume }}/job_logs"
-    - "{{ harbor_data_volume }}/database"
-    - "{{ harbor_data_volume }}/redis"
     - "{{ harbor_data_volume }}/ca_download"
     - "{{ harbor_data_volume }}/registry"
-    - /var/log/harbor
+    - "{{ harbor_logs_volume }}"
 
-- name: Set correct permissions
-  become: yes
+- name: Ensure dirs
+  become: true
   become_user: root
-  file:
+  ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: 0755
+    mode: "0755"
     owner: 999
     group: 999
   with_items:
@@ -51,74 +40,92 @@
   ansible.builtin.template:
     src: "confs/{{ item }}"
     dest: "{{ harbor_config_dir }}/config/{{ item | replace('.j2', '') }}"
-    mode: 0766
+    mode: "0766"
     owner: 10000
     group: 10000
   with_items:
-  - core-app.conf.j2  
-  - jobservice-config.yml.j2
-  - logrotate.conf.j2
-  - portal-nginx.conf.j2
-  - proxy-nginx.conf.j2
-  - registryctl-config.yml.j2
-  - rsyslog_docker.conf.j2
+    - core-app.conf.j2
+    - jobservice-config.yml.j2
+    - logrotate.conf.j2
+    - portal-nginx.conf.j2
+    - proxy-nginx.conf.j2
+    - registryctl-config.yml.j2
+    - rsyslog_docker.conf.j2
 
 - name: Create harbor core key
+  become: true
   community.crypto.openssl_privatekey:
     path: "{{ harbor_config_dir }}/core/private_key.pem"
-
-- name: Set correct permissions for core key
-  become: yes
-  become_user: root
-  file:
-    path: "{{ item }}"
-    mode: 0400
+    type: RSA
+    size: 4096
+    mode: '0400'
     owner: 10000
     group: 10000
-  with_items:
-    - "{{ harbor_config_dir }}/core/private_key.pem"
+    regenerate: never
+
+- name: Validate Core encryption key
+  ansible.builtin.assert:
+    that:
+      - harbor_core_encryption_key | length == 16
+      - harbor_core_encryption_key is match('^[A-Za-z0-9]{16}$')
+      - harbor_core_encryption_key != 'ChangeMe12345678'
+    fail_msg: >-
+      harbor_core_encryption_key must be overridden with exactly
+      16 ASCII alphanumeric characters.
+
+- name: Ensure Core encryption key
+  become: true
+  ansible.builtin.copy:
+    content: "{{ harbor_core_encryption_key }}"
+    dest: "{{ harbor_config_dir }}/core/secretkey"
+    owner: 10000
+    group: 10000
+    mode: "0600"
+  no_log: true
 
 - name: Ensure registry configuration file
   ansible.builtin.template:
     src: "confs/registry.yml.j2"
     dest: "{{ harbor_config_dir }}/config/registry/config.yml"
-    mode: 0755
+    mode: "0755"
     owner: 10000
     group: 10000
 
 - name: Add registry user to passwd
-  shell: "/usr/bin/htpasswd -bcB {{ harbor_config_dir }}/config/registry/passwd harbor_registry_user {{ harbor_admin_password }}"
-
-- name: Set correct permissions for core key
-  become: yes
-  become_user: root
-  file:
+  community.general.htpasswd:
     path: "{{ harbor_config_dir }}/config/registry/passwd"
-    mode: 0755
+    name: "{{ harbor_registry_internal_username }}"
+    password: "{{ harbor_registry_internal_password }}"
+    hash_scheme: bcrypt
+    state: present
+    create: true
+    mode: "0600"
     owner: 10000
     group: 10000
+  no_log: true
 
-- name: Check docker_log_driver value
-  assert:
+- name: Check harbor_docker_log_driver value
+  ansible.builtin.assert:
     that: >
-      docker_log_driver in [
-        'none', 'host', 'local', 'json-file', 'syslog', 'journald', 'gelf', 
+      harbor_docker_log_driver in [
+        'none', 'host', 'local', 'json-file', 'syslog', 'journald', 'gelf',
         'fluentd', 'awslogs', 'splunk', 'etwlogs', 'gcplogs'
         ]
     fail_msg: >
-      Invalid docker_log_driver: '{{ docker_log_driver }}'.
-      Allowed: 'none', 'host', 'local', 'json-file', 'syslog', 'journald', 'gelf', 
+      Invalid harbor_docker_log_driver: '{{ harbor_docker_log_driver }}'.
+      Allowed: 'none', 'host', 'local', 'json-file', 'syslog', 'journald', 'gelf',
         'fluentd', 'awslogs', 'splunk', 'etwlogs', 'gcplogs'.
 
 - name: Ensure docker compose file
   ansible.builtin.template:
     src: "docker-compose.yml.j2"
     dest: "{{ harbor_config_dir }}/docker-compose.yml"
-    mode: 0755
+    mode: "0755"
     owner: root
     group: root
 
 - name: Start Harbor
   community.docker.docker_compose_v2:
+    project_name: "harbor"
     project_src: "{{ harbor_config_dir }}"
   register: output

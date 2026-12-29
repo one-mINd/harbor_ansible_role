@@ -10,7 +10,10 @@ storage:
     rootdirectory: /storage
   maintenance:
     uploadpurging:
-      enabled: false
+      enabled: true
+      age: 168h
+      interval: 24h
+      dryrun: false
   delete:
     enabled: true
 redis:
@@ -18,7 +21,7 @@ redis:
   readtimeout: 10s
   writetimeout: 10s
   dialtimeout: 10s
-  password: 
+  password:
   db: 1
   pool:
     maxidle: 100

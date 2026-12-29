@@ -6,6 +6,6 @@
   },
   "name": "{{ item.registry_name }}",
   "url": "{{ item.registry_url }}",
-  "insecure": {{ item.registry_insecure | default(false) }},
+  "insecure": {{ item.registry_insecure | default(false) | to_json }},
   "type": "{{ item.registry_type }}"
 }

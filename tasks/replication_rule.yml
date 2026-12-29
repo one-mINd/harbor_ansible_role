@@ -1,22 +1,22 @@
 ---
 - name: Set replication hub info
-  set_fact:
-    replication_hub_info: "{{ check_registry_result.json | json_query(query) | first }}"
+  ansible.builtin.set_fact:
+    replication_hub_info: "{{ check_registry_result.json | json_query(repl_query) | first }}"
   vars:
-    query: "[?name==`{{ item.source_registry }}`]"
+    repl_query: "[?name==`{{ item.source_registry }}`]"
   when: check_registry_result.json is defined and check_registry_result.json != []
 
 - name: Create replication rule
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/replication/policies"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 201
       - 409
@@ -29,15 +29,15 @@
 
 - name: Get existed rule
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/replication/policies?q=name%3D{{ item.name }}"
-    validate_certs: no
+    validate_certs: false
     method: GET
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
     body: "{{ lookup('template', 'templates/api_templates/create_replication_rule.j2') }}"
@@ -49,15 +49,15 @@
 
 - name: Update replication rule
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/replication/policies/{{ existed_rule.json[0].id }}"
-    validate_certs: no
+    validate_certs: false
     method: PUT
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
     body: "{{ lookup('template', 'templates/api_templates/create_replication_rule.j2') }}"

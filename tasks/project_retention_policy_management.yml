@@ -1,11 +1,11 @@
 ---
 - name: Set enum types
-  set_fact:
+  ansible.builtin.set_fact:
     rule_types:
       pushed_by_count: "latestPushedK"
       pulled_by_count: "latestPulledN"
-      pushed_by_days:  "nDaysSinceLastPush"
-      pulled_by_days:  "nDaysSinceLastPull"
+      pushed_by_days: "nDaysSinceLastPush"
+      pulled_by_days: "nDaysSinceLastPull"
     repositories_mask_types:
       matching: "repoMatches"
       excluding: "repoExcludes"
@@ -15,15 +15,15 @@
 
 - name: Get projects list
   no_log: true
-  uri:
-    url: "{{ harbor_external_url }}/api/v2.0/projects"
-    validate_certs: no
+  ansible.builtin.uri:
+    url: "{{ harbor_external_url }}/api/v2.0/projects?page=1&page_size=100"
+    validate_certs: false
     method: GET
     user: "admin"
     body_format: json
     password: "{{ harbor_admin_password }}"
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code: 200
   register: harbor_projects_list
   retries: 5
@@ -33,22 +33,22 @@
 
 - name: Update retentions policy
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/retentions/{{ retention_id }}"
-    validate_certs: no
+    validate_certs: false
     method: PUT
     user: "admin"
     body_format: json
     body: "{{ lookup('template', 'templates/api_templates/create_update_retention.j2') }}"
     password: "{{ harbor_admin_password }}"
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code: 200
   register: _result
   retries: 5
   delay: 10
   until: _result.status == 200
-  when: harbor_projects_list.json | json_query(retention_id_query) | default(null)
+  when: harbor_projects_list.json | json_query(retention_id_query) | length > 0
   vars:
     retention_id_query: "[?name==`{{ item.name }}`].metadata.retention_id"
     project_id_query: "[?name==`{{ item.name }}`].project_id"
@@ -59,24 +59,23 @@
 
 - name: Create retentions policy
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/retentions"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     body_format: json
     body: "{{ lookup('template', 'templates/api_templates/create_update_retention.j2') }}"
     password: "{{ harbor_admin_password }}"
-    force_basic_auth: yes
-    return_content: yes
-    status_code:
-     - 201
-     - 400
+    force_basic_auth: true
+    return_content: true
+    status_code: 201
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
-  until: _result.status == 201 or _result.status == 400
-  when: harbor_projects_list.json | json_query(retention_id_query) | length > 0
+  until: _result.status in [201, 400]
+  when: harbor_projects_list.json | json_query(retention_id_query) | length == 0
   vars:
     retention_id_query: "[?name==`{{ item.name }}`].metadata.retention_id"
     project_id_query: "[?name==`{{ item.name }}`].project_id"

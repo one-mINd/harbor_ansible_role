@@ -11,7 +11,7 @@ services:
       - SETGID
       - SETUID
     volumes:
-      - /var/log/harbor/:/var/log/docker/:z
+      - {{ harbor_logs_volume }}/:/var/log/docker/:z
       - type: bind
         source: {{ harbor_config_dir }}/config/logrotate.conf
         target: /etc/logrotate.d/logrotate.conf
@@ -33,8 +33,6 @@ services:
       - CHOWN
       - SETGID
       - SETUID
-    ports:
-      - 5000:5000
     volumes:
       - {{ harbor_data_volume }}/registry:/storage:z
       - {{ harbor_config_dir }}/config/registry/:/etc/registry/:z
@@ -46,13 +44,10 @@ services:
     depends_on:
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "registry"
-    environment:
-        CORE_SECRET: {{ harbor_core_secret }}
-        JOBSERVICE_SECRET: {{ harbor_jobservice_secret }}
 
   registryctl:
     image: goharbor/harbor-registryctl:{{ harbor_version }}
@@ -78,13 +73,13 @@ services:
     depends_on:
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "registryctl"
     environment:
-        CORE_SECRET: {{ harbor_core_secret }}
-        JOBSERVICE_SECRET: {{ harbor_jobservice_secret }}
+      CORE_SECRET: {{ harbor_core_secret }}
+      JOBSERVICE_SECRET: {{ harbor_jobservice_secret }}
 
   postgresql:
     image: goharbor/harbor-db:{{ harbor_version }}
@@ -104,11 +99,13 @@ services:
     depends_on:
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "postgresql"
     shm_size: '1gb'
+    environment:
+      POSTGRES_PASSWORD: {{ harbor_db_password }}
 
   core:
     image: goharbor/harbor-core:{{ harbor_version }}
@@ -124,11 +121,17 @@ services:
       - {{ harbor_data_volume }}/:/data/:z
       - {{ harbor_config_dir }}/config/certificates/:/etc/core/certificates/:z
       - type: bind
+        source: {{ harbor_config_dir }}/config/core-app.conf
+        target: /etc/core/app.conf
+      - type: bind
         source: {{ harbor_config_dir }}/core/private_key.pem
         target: /etc/core/private_key.pem
       - type: bind
-        source: {{ harbor_config_dir }}/config/core-app.conf
-        target: /etc/core/app.conf
+        source: {{ harbor_config_dir }}/core/secretkey
+        target: /etc/core/key
+      - type: bind
+        source: {{ harbor_config_dir }}/config/shared/trust-certificates
+        target: /harbor_cust_cert
     networks:
       harbor:
     depends_on:
@@ -137,21 +140,20 @@ services:
       - redis
       - postgresql
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "core"
     environment:
         CONFIG_PATH: /etc/core/app.conf
         UAA_CA_ROOT: /etc/core/certificates/uaa_ca.pem
         _REDIS_URL_CORE: redis://redis:6379?idle_timeout_seconds=30
         SYNC_QUOTA: true
-        CHART_CACHE_DRIVER: redis
         _REDIS_URL_REG: redis://redis:6379/1?idle_timeout_seconds=30
         LOG_LEVEL: info
         EXT_ENDPOINT: {{ harbor_external_url }}
         DATABASE_TYPE: postgresql
-        POSTGRESQL_HOST: harbor-db
+        POSTGRESQL_HOST: postgresql
         POSTGRESQL_PORT: 5432
         POSTGRESQL_USERNAME: postgres
         POSTGRESQL_PASSWORD: {{ harbor_db_password }}
@@ -159,6 +161,8 @@ services:
         POSTGRESQL_SSLMODE: disable
         POSTGRESQL_MAX_IDLE_CONNS: 100
         POSTGRESQL_MAX_OPEN_CONNS: 900
+        POSTGRESQL_CONN_MAX_LIFETIME: 5m
+        POSTGRESQL_CONN_MAX_IDLE_TIME: 0
         REGISTRY_URL: http://registry:5000
         PORTAL_URL: http://portal:8080
         TOKEN_SERVICE_URL: http://core:8080/service/token
@@ -166,26 +170,23 @@ services:
         MAX_JOB_WORKERS: 10
         CORE_SECRET: {{ harbor_core_secret }}
         JOBSERVICE_SECRET: {{ harbor_jobservice_secret }}
-        WITH_NOTARY: False
         WITH_TRIVY: {{ harbor_trivy }}
         CORE_URL: http://core:8080
         CORE_LOCAL_URL: http://127.0.0.1:8080
         JOBSERVICE_URL: http://jobservice:8080
-        TRIVY_ADAPTER_URL: http://aquasec-trivy:8080
-        NOTARY_URL: http://notary-server:4443
+        TRIVY_ADAPTER_URL: http://trivy-adapter:8080
         REGISTRY_STORAGE_PROVIDER_NAME: filesystem
         READ_ONLY: false
         RELOAD_KEY: ""
-        CHART_REPOSITORY_URL: http://chartmuseum:9999
         REGISTRY_CONTROLLER_URL: http://registryctl:8080
-        WITH_CHARTMUSEUM: False
-        REGISTRY_CREDENTIAL_USERNAME: {{ harbor_registry_user }}
-        REGISTRY_CREDENTIAL_PASSWORD: {{ harbor_admin_password }}
+        REGISTRY_CREDENTIAL_USERNAME: {{ harbor_registry_internal_username }}
+        REGISTRY_CREDENTIAL_PASSWORD: {{ harbor_registry_internal_password }}
         CSRF_KEY: {{ harbor_csrf_key }}
-        PERMITTED_REGISTRY_TYPES_FOR_PROXY_CACHE: docker-hub,harbor,azure-acr,aws-ecr,google-gcr,quay,docker-registry
+        ROBOT_SCANNER_NAME_PREFIX: {{ harbor_robot_scanner_name_prefix }}
+        PERMITTED_REGISTRY_TYPES_FOR_PROXY_CACHE: docker-hub,harbor,azure-acr,aws-ecr,google-gcr,quay,docker-registry,github-ghcr,jfrog-artifactory
         HTTP_PROXY: ""
         HTTPS_PROXY: ""
-        NO_PROXY: portal,registry,nginx,notary-signer,127.0.0.1,localhost,registryctl,exporter,core,jobservice,.local,db,trivy-adapter,.internal,notary-server,postgresql,log,chartmuseum,redis
+        NO_PROXY: registryctl,postgresql,trivy-adapter,portal,.internal,redis,nginx,jobservice,registry,localhost,exporter,127.0.0.1,core,.local,db,log
         PORT: 8080
 
   portal:
@@ -208,9 +209,9 @@ services:
     depends_on:
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "portal"
 
   jobservice:
@@ -236,9 +237,9 @@ services:
     depends_on:
       - core
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "jobservice"
     environment:
         CORE_SECRET: {{ harbor_core_secret }}
@@ -246,12 +247,13 @@ services:
         JOBSERVICE_SECRET: {{ harbor_jobservice_secret }}
         CORE_URL: http://core:8080
         REGISTRY_CONTROLLER_URL: http://registryctl:8080
-        JOBSERVICE_WEBHOOK_JOB_MAX_RETRY: 10
+        JOBSERVICE_WEBHOOK_JOB_MAX_RETRY: 3
+        JOBSERVICE_WEBHOOK_JOB_HTTP_CLIENT_TIMEOUT: 3
         HTTP_PROXY: ""
         HTTPS_PROXY: ""
-        NO_PROXY: portal,registry,nginx,notary-signer,127.0.0.1,localhost,registryctl,exporter,core,jobservice,.local,db,trivy-adapter,.internal,notary-server,postgresql,log,chartmuseum,redis
-        REGISTRY_CREDENTIAL_USERNAME: {{ harbor_registry_user }}
-        REGISTRY_CREDENTIAL_PASSWORD: {{ harbor_admin_password }}
+        NO_PROXY: registryctl,postgresql,trivy-adapter,portal,.internal,redis,nginx,jobservice,registry,localhost,exporter,127.0.0.1,core,.local,db,log
+        REGISTRY_CREDENTIAL_USERNAME: {{ harbor_registry_internal_username }}
+        REGISTRY_CREDENTIAL_PASSWORD: {{ harbor_registry_internal_password }}
 
   redis:
     image: goharbor/redis-photon:{{ harbor_version }}
@@ -270,9 +272,9 @@ services:
     depends_on:
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "redis"
 
   proxy:
@@ -287,7 +289,6 @@ services:
       - SETUID
       - NET_BIND_SERVICE
     volumes:
-      - {{ harbor_config_dir }}/config/nginx:/etc/nginx:z
       - type: bind
         source: {{ harbor_config_dir }}/config/proxy-nginx.conf
         target: /etc/nginx/nginx.conf
@@ -304,13 +305,13 @@ services:
       - portal
       - log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "proxy"
     labels: {{ harbor_web_ui_labels }}
 
-  aquasec-trivy:
+  trivy-adapter:
     container_name: harbor-trivy-adapter
     image: goharbor/trivy-adapter-photon:{{ harbor_version }}
     restart: always
@@ -332,11 +333,31 @@ services:
         source: {{ harbor_config_dir }}/config/shared/trust-certificates
         target: /harbor_cust_cert
     environment:
-      SCANNER_REDIS_URL: redis://redis:6379?idle_timeout_seconds=30
+      SCANNER_LOG_LEVEL: info
+      SCANNER_REDIS_URL: redis://redis:6379/5?idle_timeout_seconds=30
+      SCANNER_STORE_REDIS_URL: redis://redis:6379/5?idle_timeout_seconds=30
+      SCANNER_STORE_REDIS_NAMESPACE: harbor.scanner.trivy:store
+      SCANNER_JOB_QUEUE_REDIS_URL: redis://redis:6379/5?idle_timeout_seconds=30
+      SCANNER_JOB_QUEUE_REDIS_NAMESPACE: harbor.scanner.trivy:job-queue
+      SCANNER_TRIVY_CACHE_DIR: /home/scanner/.cache/trivy
+      SCANNER_TRIVY_REPORTS_DIR: /home/scanner/.cache/reports
+      SCANNER_TRIVY_VULN_TYPE: os,library
+      SCANNER_TRIVY_SEVERITY: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+      SCANNER_TRIVY_IGNORE_UNFIXED: False
+      SCANNER_TRIVY_SKIP_UPDATE: False
+      SCANNER_TRIVY_SKIP_JAVA_DB_UPDATE: False
+      SCANNER_TRIVY_OFFLINE_SCAN: False
+      SCANNER_TRIVY_SECURITY_CHECKS: vuln
+      SCANNER_TRIVY_GITHUB_TOKEN:
+      SCANNER_TRIVY_INSECURE: False
+      SCANNER_TRIVY_TIMEOUT: 5m0s
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      NO_PROXY: registryctl,postgresql,trivy-adapter,portal,.internal,redis,nginx,jobservice,registry,localhost,exporter,127.0.0.1,core,.local,db,log
     logging:
-      driver: {{ docker_log_driver | default('syslog')}}
+      driver: {{ harbor_docker_log_driver }}
       options:
-        {{ docker_log_driver | default('syslog')}}-address: {{ logging_address }}
+        {{ harbor_docker_log_driver }}-address: {{ harbor_logging_address }}
         tag: "trivy-adapter"
 
 networks:

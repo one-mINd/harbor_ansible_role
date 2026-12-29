@@ -1,37 +1,38 @@
 ---
 - name: Creating replication registries
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/registries"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 201
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_registry.j2') }}"
   register: create_registry_result
+  changed_when: create_registry_result.status == 201
   retries: 5
   delay: 10
-  until: (create_registry_result.status == 201) or (create_registry_result.status == 409)
+  until: create_registry_result.status in [201, 409]
   with_items: "{{ harbor_replication_registries }}"
   when: harbor_replication_registries is defined
 
 - name: Get Docker Hub registry info
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/registries"
-    validate_certs: no
+    validate_certs: false
     method: GET
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
   register: check_registry_result
@@ -41,6 +42,6 @@
   when: create_registry_result is defined and harbor_replication_dockerhub_rules is defined
 
 - name: Create replication rules
-  include_tasks: replication_rule.yml
+  ansible.builtin.include_tasks: replication_rule.yml
   loop: "{{ harbor_replication_dockerhub_rules }}"
   when: harbor_replication_dockerhub_rules is defined

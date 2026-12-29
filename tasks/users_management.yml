@@ -1,20 +1,21 @@
 ---
 - name: Creating users
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/users"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 201
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_user.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -23,20 +24,21 @@
 
 - name: Creating Projects
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/projects"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 201
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_project.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -45,20 +47,21 @@
 
 - name: Creating Members
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/projects/{{ item.project }}/members"
-    validate_certs: no
+    validate_certs: false
     method: POST
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 201
       - 409
     body: "{{ lookup('template', 'templates/api_templates/create_member.j2') }}"
   register: _result
+  changed_when: _result.status == 201
   retries: 5
   delay: 10
   until: (_result.status == 201) or (_result.status == 409)
@@ -67,15 +70,15 @@
 
 - name: Get list users
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/users"
-    validate_certs: no
+    validate_certs: false
     method: GET
     user: "admin"
     body_format: json
     password: "{{ harbor_admin_password }}"
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code: 200
   register: _result
   retries: 5
@@ -84,21 +87,21 @@
   when: harbor_get_users is defined and harbor_get_users | bool
 
 - name: List of users
-  debug:
-    msg: "{{ _result.content  }}"
+  ansible.builtin.debug:
+    msg: "{{ _result.content }}"
   when: harbor_get_users is defined and harbor_get_users | bool
 
 - name: Get list projects
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/projects"
-    validate_certs: no
+    validate_certs: false
     method: GET
     user: "admin"
     body_format: json
     password: "{{ harbor_admin_password }}"
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code: 200
   register: _result
   retries: 5
@@ -107,79 +110,77 @@
   when: harbor_get_projects is defined and harbor_get_projects | bool
 
 - name: List of projects
-  debug:
-    msg: "{{ _result.content  }}"
+  ansible.builtin.debug:
+    msg: "{{ _result.content }}"
   when: harbor_get_projects is defined and harbor_get_projects | bool
 
 - name: Get list members of projects
-  include_tasks: get_members.yml
+  ansible.builtin.include_tasks: get_members.yml
   when: harbor_get_members is defined
   with_items: "{{ harbor_get_members }}"
 
 - name: Remove users
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/users/{{ item.user_id }}"
-    validate_certs: no
+    validate_certs: false
     method: DELETE
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_users is defined
   with_items: "{{ harbor_remove_users }}"
 
 - name: Remove projects
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/projects/{{ item.project_id }}"
-    validate_certs: no
+    validate_certs: false
     method: DELETE
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_projects is defined
   with_items: "{{ harbor_remove_projects }}"
 
 - name: Remove members
   no_log: true
-  uri:
+  ansible.builtin.uri:
     url: "{{ harbor_external_url }}/api/v2.0/projects/{{ item.project_id }}/members/{{ item.member_id }}"
-    validate_certs: no
+    validate_certs: false
     method: DELETE
     user: "admin"
     password: "{{ harbor_admin_password }}"
     body_format: json
-    force_basic_auth: yes
-    return_content: yes
+    force_basic_auth: true
+    return_content: true
     status_code:
       - 200
+      - 404
   register: _result
+  changed_when: _result.status == 200
   retries: 5
   delay: 10
-  until: _result.status == 200
+  until: (_result.status == 200) or (_result.status == 404)
   when: harbor_remove_members is defined
   with_items: "{{ harbor_remove_members }}"
-
-- name: Creating users in registry
-  ansible.builtin.template:
-    src: "confs/registry-passwd.j2"
-    dest: "{{ harbor_config_dir }}/config/registry/passwd"
-    mode: 0755
-    owner: 10000
-    group: 10000

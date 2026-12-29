@@ -24,6 +24,6 @@
     "{{ rule_types[rule.rule_type] }}": {{ rule.rule_value }}
   },
   "template": "{{ rule_types[rule.rule_type] }}"
-},
+}{% if not loop.last %},{% endif %}
 {% endfor %}
 ]
