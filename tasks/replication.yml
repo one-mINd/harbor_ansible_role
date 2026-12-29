@@ -18,7 +18,7 @@
   changed_when: create_registry_result.status == 201
   retries: 5
   delay: 10
-  until: (create_registry_result.status == 201) or (create_registry_result.status == 409)
+  until: create_registry_result.status in [201, 409]
   with_items: "{{ harbor_replication_registries }}"
   when: harbor_replication_registries is defined
 
